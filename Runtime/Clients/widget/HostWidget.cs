@@ -1,46 +1,43 @@
-﻿using Nox.CCK.Utils;
-using Nox.UI;
+using Nox.UI.Declarative;
 using Nox.UI.Widgets;
-using Nox.Users;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace Nox.Servers.Runtime.Clients {
-	public class HostWidget : MonoBehaviour, IWidget {
-		public static string GetDefaultKey()
+	public class HostWidget : IWidgetDocument {
+		public static string GetDefaultPath()
 			=> "host";
 
-		private int _mid;
+		public static IWidgetGenerator Generator()
+			=> new WidgetGenerator(
+				context => string.IsNullOrEmpty(Address)
+					? null
+					: new HostWidget(context)
+			);
 
-		private void OnClick()
-			=> Client.UiAPI?.SendGoto(_mid, ServerPage.GetStaticKey(), "address", GetAddress());
+		private readonly IContext _context;
 
-		public string GetKey()
-			=> GetDefaultKey();
+		public HostWidget(IContext context)
+			=> _context = context;
 
-		public Vector2Int GetSize()
+		public static string Address
+			=> (Client.UserAPI?.Current)?.Server;
+
+		public string Path
+			=> GetDefaultPath();
+
+		public Vector2Int Size
 			=> Vector2Int.one;
 
-		public int GetPriority()
+		public int Priority
 			=> 70;
 
-		private static string GetAddress(ICurrentUser current = null)
-			=> (current ?? Client.UserAPI.Current)?.Server;
+		public INode Root
+			=> UiWidgetCard.Action("icons/host.png", OnClick);
 
-		public static bool TryMake(IMenu menu, RectTransform parent, out (GameObject, IWidget) values) {
-			if (string.IsNullOrEmpty(GetAddress())) {
-				values = (null, null);
-				return false;
-			}
-			var prefab    = Client.GetAsset<GameObject>("ui:prefabs/grid_item.prefab");
-			var instance  = Instantiate(prefab, parent);
-			var component = instance.AddComponent<HostWidget>();
-			component._mid = menu.Id;
-			var button = Reference.GetComponent<Button>("button", instance);
-			button.onClick.AddListener(component.OnClick);
-			instance.name = $"[{component.GetKey()}_{instance.GetId()}]";
-			values        = (instance, component);
-			return true;
-		}
+		private void OnClick()
+			=> _context?.Tab?.Navigate(
+				ServerPage.GetStaticKey(),
+				("address", Address)
+			);
 	}
 }

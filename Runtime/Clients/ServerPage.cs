@@ -39,19 +39,6 @@ namespace Nox.Servers.Runtime.Clients {
 		internal bool IsHost(ICurrentUser current = null)
 			=> (current ?? Client.UserAPI.Current)?.Server == _address;
 
-		static internal IPage OnGotoAction(IMenu menu, object[] context) {
-			if (!T(context, 0, out string type))
-				return null;
-			switch (type) {
-				case "address" when T(context, 1, out string a0):
-					return OnPageByAddress(menu, context, a0);
-				case "server" when T(context, 1, out IServer w0):
-					return OnPageByServer(menu, context, w0);
-			}
-
-			return null;
-		}
-
 		private static ServerPage OnPageByAddress(IMenu menu, object[] context, string address) {
 			var page = new ServerPage {
 				MId      = menu.Id,
