@@ -21,7 +21,29 @@ namespace Nox.Servers.Runtime.Base {
 				? v
 				: null;
 
+		public string Rules
+			=> TryGetValue("rules", out var v)
+				? v
+				: null;
+
+		public string Terms
+			=> TryGetValue("terms", out var v)
+				? v
+				: null;
+
+		public string Privacy
+			=> TryGetValue("privacy", out var v)
+				? v
+				: null;
+
+		public string Config
+			=> TryGetValue("configs", out var v)
+				? v
+				: null;
+
 		public static ServerEndpoints From(Dictionary<string, string> dict)
-			=> dict == null ? null : new ServerEndpoints(dict);
+			=> dict != null
+				? new ServerEndpoints(dict)
+				: null;
 	}
 }

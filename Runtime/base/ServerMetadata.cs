@@ -13,6 +13,8 @@ namespace Nox.Servers.Runtime.Base {
 
 		public string Icon { get; private set; }
 
+		public string Background { get; private set; }
+
 		public string Contact { get; private set; }
 
 		private static string Resolve(TranslatedString ts) {
@@ -37,6 +39,7 @@ namespace Nox.Servers.Runtime.Base {
 					Title       = Resolve(m.title),
 					Description = Resolve(m.description),
 					Icon        = Resolve(m.icon),
+					Background  = string.IsNullOrEmpty(m.background) ? null : m.background,
 					Contact     = m.contact
 				}
 				: null;

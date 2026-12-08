@@ -8,5 +8,17 @@ namespace Nox.Servers {
 
 		/// <summary>NodeInfo links document URL.</summary>
 		public string Nodeinfo { get; }
+
+		/// <summary>Address of the rules (terms of service) document, or null.</summary>
+		public string Rules { get; }
+
+		/// <summary>Address of the terms of service document, or null.</summary>
+		public string Terms { get; }
+
+		/// <summary>Address of the privacy policy document, or null.</summary>
+		public string Privacy { get; }
+
+		/// <summary>Address of the server configuration answer, or null.</summary>
+		public string Config { get; }
 	}
 }

@@ -9,6 +9,9 @@ namespace Nox.Servers {
 		/// <summary>URL to the instance icon, or null.</summary>
 		public string Icon { get; }
 
+		/// <summary>URL of the image the client shows behind its authentication card, or null.</summary>
+		public string Background { get; }
+
 		/// <summary>Contact info (email or URL), or null.</summary>
 		public string Contact { get; }
 	}
