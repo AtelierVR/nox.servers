@@ -2,8 +2,7 @@
   "name": "Nox.Servers",
   "rootNamespace": "",
   "references": [
-    "UniTask"
-  ],
+    "UniTask"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

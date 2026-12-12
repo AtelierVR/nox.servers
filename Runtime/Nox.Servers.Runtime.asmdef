@@ -1,4 +1,4 @@
-﻿{
+{
     "name": "Nox.Servers.Runtime",
     "rootNamespace": "",
     "references": [
@@ -10,8 +10,7 @@
         "Nox.UI",
         "Nox.CCK.UI",
         "Unity.TextMeshPro",
-        "Nox.CCK.Network"
-    ],
+        "Nox.CCK.Network"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
