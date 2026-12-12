@@ -24,6 +24,7 @@ namespace Nox.Servers.Runtime.Networks {
 		private readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
 		private readonly List<string> _frames = new();
 		private readonly Dictionary<string, List<Action<SocketPacket>>> _handlers = new(StringComparer.Ordinal);
+		private readonly HashSet<string> _subscribedOnServer = new(StringComparer.Ordinal);
 		private readonly Dictionary<object, Action<SocketPacket>> _wrappers = new();
 
 		private IServerSocket _socket;
@@ -153,6 +154,9 @@ namespace Nox.Servers.Runtime.Networks {
 			_socket = socket;
 			_synced = false;
 
+			lock (_gate)
+				_subscribedOnServer.Clear();
+
 			socket.OnPacket.AddListener(OnPacket);
 			WaitHello(socket).Forget();
 		}
@@ -164,24 +168,32 @@ namespace Nox.Servers.Runtime.Networks {
 			socket.OnPacket.RemoveListener(OnPacket);
 			_socket = null;
 			_synced = false;
+
+			lock (_gate)
+				_subscribedOnServer.Clear();
 		}
 
-		/// <summary>Sends the whole subscription list on the current socket, if any.</summary>
+		/// <summary>Sends the frames the server does not know yet, on the current socket, if any.</summary>
 		public void Flush() {
 			var socket = _socket;
 
 			if (socket == null || !socket.IsConnected())
 				return;
 
-			string[] frames;
+			List<string> pending;
 
-			lock (_gate)
-				frames = _frames.ToArray();
+			lock (_gate) {
+				pending = new List<string>(_frames.Count);
+
+				foreach (var frame in _frames)
+					if (!_subscribedOnServer.Contains(frame))
+						pending.Add(frame);
+			}
 
 			_synced = true;
 
-			if (frames.Length > 0)
-				Emit(socket, "subscribe", frames);
+			if (pending.Count > 0)
+				Emit(socket, "subscribe", pending.ToArray());
 		}
 
 		private async UniTaskVoid WaitHello(IServerSocket socket) {
@@ -267,19 +279,32 @@ namespace Nox.Servers.Runtime.Networks {
 				if (string.IsNullOrEmpty(frame))
 					continue;
 
+				lock (_gate)
+					_subscribedOnServer.Add(frame);
+
 				OnSubscribed.Invoke(frame);
 			}
 		}
 
-		private static void Rejected(SocketPacket packet) {
+		private void Rejected(SocketPacket packet) {
 			var ack = ServerSocket.ToTyped<UnsubscribedFrame>(packet)?.payload;
 
 			if (ack?.unsubscribed == null)
 				return;
 
-			foreach (var frame in ack.unsubscribed)
-				if (!string.IsNullOrEmpty(frame))
+			foreach (var frame in ack.unsubscribed) {
+				if (string.IsNullOrEmpty(frame))
+					continue;
+
+				var known = false;
+
+				lock (_gate) {
+					known = _subscribedOnServer.Remove(frame);
+				}
+
+				if (known)
 					Logger.LogDebug($"The server did not have '{frame}' subscribed.", tag: LOG_TAG);
+			}
 		}
 
 		private static void Refused(SocketPacket packet) {

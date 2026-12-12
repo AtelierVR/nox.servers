@@ -13,6 +13,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using Logger = Nox.CCK.Utils.Logger;
 using System.IO;
+using System.Collections.Concurrent;
 
 namespace Nox.Servers.Runtime.Networks {
 	public class ServerSocket : IServerSocket {
@@ -251,11 +252,41 @@ namespace Nox.Servers.Runtime.Networks {
 				return;
 			_isListening = true;
 			ListenForMessages().Forget();
+			PumpIncoming().Forget();
+		}
+
+		/// <summary>
+		/// Packets received but not dispatched yet. The socket thread only queues them; the pump drains
+		/// the whole queue on each frame.
+		/// </summary>
+		private readonly ConcurrentQueue<(string Text, byte[] Raw)> _incoming = new();
+
+		/// <summary>
+		/// Dispatches every packet waiting at once. Receiving a packet per frame made a burst of N events
+		/// take N editor frames (the editor only ticks slowly when the window is unfocused), so the UI ran
+		/// far behind the socket.
+		/// </summary>
+		private async UniTaskVoid PumpIncoming() {
+			while (_isListening) {
+				await UniTask.Yield(PlayerLoopTiming.Update);
+
+				while (_incoming.TryDequeue(out var packet)) {
+					try {
+						OnMessageReceived.Invoke(packet.Text);
+						OnRaw.Invoke(packet.Raw);
+						TryDispatchPacket(packet.Text);
+					} catch (Exception ex) {
+						Logger.LogError(ex);
+					}
+				}
+			}
 		}
 
 		private async UniTask ListenForMessages() {
 			var buffer = new byte[4096];
 			var message = new MemoryStream(buffer.Length);
+
+			await UniTask.SwitchToThreadPool();
 
 			try {
 				while (_webSocket is { State: WebSocketState.Open } && !_cts.Token.IsCancellationRequested) {
@@ -264,13 +295,12 @@ namespace Nox.Servers.Runtime.Networks {
 
 						WebSocketReceiveResult result;
 
-						// A frame larger than the buffer arrives in several parts: reassemble it before handling,
-						// otherwise the packet is truncated and the JSON never parses.
 						do {
 							result = await _webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), _cts.Token);
 
 							if (result.MessageType == WebSocketMessageType.Close) {
 								Logger.LogDebug("WebSocket connection closed by server.");
+								await UniTask.SwitchToMainThread();
 								await HandleDisconnection();
 								return;
 							}
@@ -283,19 +313,20 @@ namespace Nox.Servers.Runtime.Networks {
 
 						var rawBytes = message.ToArray();
 						var text = Encoding.UTF8.GetString(rawBytes);
-						OnMessageReceived.Invoke(text);
-						OnRaw.Invoke(rawBytes);
-						TryDispatchPacket(text);
+
+						_incoming.Enqueue((text, rawBytes));
 					} catch (OperationCanceledException) {
 						// Connexion fermée normalement
 						break;
 					} catch (WebSocketException ex) {
 						Logger.LogWarning($"WebSocket closed on {_address}: {ex.Message}");
+						await UniTask.SwitchToMainThread();
 						OnError.Invoke(ex);
 						await HandleDisconnection();
 						break;
 					} catch (Exception ex) {
 						Logger.LogError(new Exception("Unexpected error in WebSocket listening loop", ex));
+						await UniTask.SwitchToMainThread();
 						OnError.Invoke(ex);
 						await HandleDisconnection();
 						break;
